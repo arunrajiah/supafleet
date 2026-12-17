@@ -32,7 +32,9 @@ import { createClient } from '@supabase/supabase-js'
 const supabase = createClient('https://myapp.yourdomain.com', 'YOUR_ANON_KEY')
 ```
 
-All standard Supabase features work: auth, database queries, storage, realtime (if enabled).
+Auth, database queries through the REST API, and Storage work as they do on Supabase.
+
+Realtime, Edge Functions and the Supavisor connection pooler are **not** set up per tenant yet. Each tenant database does have an empty `supabase_realtime` publication, but no Realtime service runs for it, so `supabase.channel(...)` subscriptions will not receive events. Per-tenant Realtime is planned.
 
 ---
 

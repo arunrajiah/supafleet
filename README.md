@@ -27,6 +27,8 @@ The official Supabase self-hosted setup gives you **one database per server**. I
 - Dedicated **PostgREST**, **GoTrue (Auth)**, and **Storage API** containers
 - A subdomain: `myapp.yourdomain.com`
 
+Not included per tenant yet: Realtime, Edge Functions, the Supavisor connection pooler and Supabase Studio. See the [FAQ](docs/faq.md#can-i-use-the-supabase-client-library-with-supafleet).
+
 Everything is managed from a **web UI** — no SSH required after the first `docker compose up`.
 
 ---
