@@ -28,6 +28,8 @@ These **must** be set before running `docker compose up` for the first time.
 | `POSTGRES_PORT` | `5432` | Port PostgreSQL listens on inside Docker. Change only if you have a port conflict. |
 | `JWT_EXPIRY` | `3600` | JWT token TTL in seconds. Applied to all tenants. |
 | `ENABLE_EMAIL_AUTOCONFIRM` | `false` | Set to `true` to skip email verification for new signups (useful in development). |
+| `TENANT_MEMORY_LIMIT_MB` | empty (no limit) | Default memory budget for each new tenant, in MB (minimum 256). Split across its services: Auth 20%, REST 30%, Storage 50%. See [Resource limits](managing-tenants.md#resource-limits). |
+| `TENANT_CPU_LIMIT` | empty (no limit) | Default CPU cap for each service of a new tenant, e.g. `0.5`. |
 
 ---
 

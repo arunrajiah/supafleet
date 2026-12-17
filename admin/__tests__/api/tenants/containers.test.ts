@@ -11,6 +11,7 @@ const mockReadTenantConfig = jest.fn()
 const mockRestartAll = jest.fn()
 const mockRestartSingle = jest.fn()
 const mockUpgrade = jest.fn()
+const mockSetLimits = jest.fn()
 
 jest.mock('@/lib/auth',   () => ({ isAuthenticated: () => mockIsAuthenticated() }))
 jest.mock('@/lib/tenant', () => ({
@@ -18,6 +19,7 @@ jest.mock('@/lib/tenant', () => ({
   restartTenantContainers:      (...a: unknown[]) => mockRestartAll(...a),
   restartSingleTenantContainer: (...a: unknown[]) => mockRestartSingle(...a),
   upgradeTenant:                (...a: unknown[]) => mockUpgrade(...a),
+  setTenantLimits:              (...a: unknown[]) => mockSetLimits(...a),
 }))
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -43,6 +45,7 @@ beforeEach(() => {
   mockRestartAll.mockResolvedValue(undefined)
   mockRestartSingle.mockResolvedValue(undefined)
   mockUpgrade.mockResolvedValue(undefined)
+  mockSetLimits.mockResolvedValue(undefined)
 })
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
@@ -109,6 +112,32 @@ describe('action: upgrade', () => {
     expect(mockUpgrade).toHaveBeenCalledWith('myapp')
     const body = await res.json()
     expect(body.action).toBe('upgrade')
+  })
+})
+
+// ── set-limits ────────────────────────────────────────────────────────────────
+
+describe('action: set-limits', () => {
+  it('saves validated limits for the tenant', async () => {
+    const res = await POST(makeReq({ action: 'set-limits', memoryMb: '512', cpus: 0.5 }), FAKE_PARAMS)
+    expect(res.status).toBe(200)
+    expect(mockSetLimits).toHaveBeenCalledWith('myapp', { memoryMb: 512, cpus: 0.5 })
+    const body = await res.json()
+    expect(body.limits).toEqual({ memoryMb: 512, cpus: 0.5 })
+  })
+
+  it('treats empty values as no limit', async () => {
+    const res = await POST(makeReq({ action: 'set-limits', memoryMb: null, cpus: '' }), FAKE_PARAMS)
+    expect(res.status).toBe(200)
+    expect(mockSetLimits).toHaveBeenCalledWith('myapp', { memoryMb: null, cpus: null })
+  })
+
+  it('returns 400 and changes nothing for an invalid limit', async () => {
+    const res = await POST(makeReq({ action: 'set-limits', memoryMb: 64 }), FAKE_PARAMS)
+    expect(res.status).toBe(400)
+    expect(mockSetLimits).not.toHaveBeenCalled()
+    const body = await res.json()
+    expect(body.error).toMatch(/Memory limit/)
   })
 })
 

@@ -5,6 +5,7 @@ import { listTenants } from '@/lib/tenant'
 import Shell from '@/components/Shell'
 import StatusDot from '@/components/StatusDot'
 import type { ContainerStatus } from '@/lib/docker'
+import { describeLimits } from '@/lib/limits'
 
 function allRunning(containers: ContainerStatus[]) {
   return containers.every((c) => c.status === 'running')
@@ -68,6 +69,9 @@ export default async function DashboardPage() {
                   </div>
                   <p className="text-xs text-gray-500 mt-1 truncate">{t.siteUrl}</p>
                   <p className="text-xs text-gray-600 mt-0.5">DB: {t.dbName}</p>
+                  {t.limits && (t.limits.memoryMb || t.limits.cpus) && (
+                    <p className="text-xs text-gray-600 mt-0.5">Limits: {describeLimits(t.limits)}</p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-4 shrink-0 ml-4">

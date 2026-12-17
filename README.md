@@ -97,6 +97,7 @@ After `docker compose up`, open `http://your-server-ip` in a browser.
 | **New database** | Name your tenant, optionally override the site URL |
 | **Tenant detail** | Copy API keys, endpoints, quick-start snippet; delete |
 | **Container actions** | Restart individual services or upgrade containers to latest images — no SSH needed |
+| **Resource limits** | Set a memory budget and CPU cap per tenant, so one project can't starve the rest |
 
 ---
 
@@ -165,6 +166,8 @@ const supabase = createClient(
 | 4 vCPU / 8 GB | 8 GB | ~30 |
 
 Each tenant uses ~250 MB RAM (rest + auth + storage containers). Shared services use ~300 MB base.
+
+To stop one busy tenant from starving the others, give each tenant a memory and CPU limit. See [Resource limits](docs/managing-tenants.md#resource-limits).
 
 ---
 

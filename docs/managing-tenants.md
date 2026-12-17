@@ -138,6 +138,38 @@ docker restart auth-myapp rest-myapp storage-myapp
 
 ---
 
+## Resource limits
+
+Each tenant can have a **memory budget** and a **CPU cap**, so one busy project cannot slow down or crash the others on the same server.
+
+- **Memory** is a budget for the whole tenant, in MB. It is split across the tenant's services: Auth 20%, REST 30%, Storage 50%. A 512 MB budget gives Auth 102 MB, REST 153 MB and Storage 256 MB. If a service goes over its share, Docker restarts that service; the rest of the server is not affected. The minimum is 256 MB; below about 384 MB the Storage service may be restarted under load.
+- **CPU** caps each of the tenant's services at that many CPUs (for example `0.5`).
+
+Leave either empty for no limit. Tenants created before this feature have no limits until you set them.
+
+### Defaults for new tenants
+
+Set `TENANT_MEMORY_LIMIT_MB` and `TENANT_CPU_LIMIT` in `.env` (then `docker compose up -d` so the admin UI picks them up). They apply to every new tenant unless you enter other values on the **New database** form. Both the web UI and `add-tenant.sh` use them.
+
+### Changing a tenant's limits
+
+**Web UI:** open the tenant detail page, edit **Resource limits** and click **Save limits**. The tenant's containers are recreated with the new limits, so its API is unavailable for a few seconds. The database and storage files are not touched. The Services tiles show the memory limit Docker is enforcing on each container.
+
+**API:**
+
+```bash
+curl -s -X POST http://your-server-ip/api/tenants/myapp/containers \
+  -H "Cookie: smdb_session=<token>" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "set-limits", "memoryMb": 512, "cpus": 0.5}'
+```
+
+Send `null` for a field to remove that limit.
+
+**CLI-created tenants:** edit `mem_limit` and `cpus` in `tenants/<name>/docker-compose.yml`, then run `docker compose -f tenants/<name>/docker-compose.yml up -d`.
+
+---
+
 ## Upgrading service images
 
 When a new version of GoTrue, PostgREST, or the Storage API is released, you can upgrade a tenant's containers without touching its database or storage files.

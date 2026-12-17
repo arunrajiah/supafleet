@@ -50,6 +50,8 @@ A **2 vCPU / 4 GB RAM** server comfortably handles ~14 tenants.
 
 Each tenant uses ~250 MB RAM. Shared services use ~300 MB base.
 
+To stop one busy tenant from starving the others, give each tenant a memory and CPU limit. See [Resource limits](managing-tenants.md#resource-limits).
+
 ### Can I run supafleet on a Raspberry Pi or ARM server?
 
 Yes, if the Docker images support ARM. Most Supabase images publish `linux/arm64` manifests. Check the image tags in `versions.json` against Docker Hub if you encounter issues.

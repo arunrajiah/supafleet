@@ -75,6 +75,31 @@ SMTP_SENDER="${SMTP_SENDER_NAME:-$TENANT_NAME}"
 EMAIL_AUTOCONFIRM="${ENABLE_EMAIL_AUTOCONFIRM:-false}"
 SMTP_ADMIN="${SMTP_ADMIN_EMAIL:-admin@example.com}"
 
+# ── Resource limits (optional, from .env) ────────────────────────────────────
+# TENANT_MEMORY_LIMIT_MB is a budget for the whole tenant, split
+# Auth 20% / REST 30% / Storage 50%. TENANT_CPU_LIMIT caps each service.
+_limits() {
+  local share="$1" out=""
+  if [[ -n "${TENANT_MEMORY_LIMIT_MB:-}" ]]; then
+    if ! [[ "$TENANT_MEMORY_LIMIT_MB" =~ ^[0-9]+$ ]] || (( TENANT_MEMORY_LIMIT_MB < 256 )); then
+      echo "Error: TENANT_MEMORY_LIMIT_MB must be a whole number of MB, at least 256." >&2
+      exit 1
+    fi
+    out+=$'\n'"    mem_limit: $(( TENANT_MEMORY_LIMIT_MB * share / 100 ))m"
+  fi
+  if [[ -n "${TENANT_CPU_LIMIT:-}" ]]; then
+    if ! [[ "$TENANT_CPU_LIMIT" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+      echo "Error: TENANT_CPU_LIMIT must be a number, e.g. 0.5." >&2
+      exit 1
+    fi
+    out+=$'\n'"    cpus: \"${TENANT_CPU_LIMIT}\""
+  fi
+  printf '%s' "$out"
+}
+LIMITS_AUTH="$(_limits 20)"
+LIMITS_REST="$(_limits 30)"
+LIMITS_STORAGE="$(_limits 50)"
+
 # ── Create PostgreSQL database ────────────────────────────────────────────────
 echo "[1/5] Creating database '$TENANT_DB'..."
 docker compose -f "$PROJECT_DIR/docker-compose.yml" exec -T db \
@@ -121,7 +146,7 @@ services:
   auth:
     container_name: auth-${TENANT_NAME}
     image: ${IMG_AUTH}
-    <<: *restart
+    <<: *restart${LIMITS_AUTH}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
       timeout: 5s
@@ -161,7 +186,7 @@ services:
   rest:
     container_name: rest-${TENANT_NAME}
     image: ${IMG_REST}
-    <<: *restart
+    <<: *restart${LIMITS_REST}
     depends_on:
       auth:
         condition: service_healthy
@@ -180,7 +205,7 @@ services:
   storage:
     container_name: storage-${TENANT_NAME}
     image: ${IMG_STORAGE}
-    <<: *restart
+    <<: *restart${LIMITS_STORAGE}
     depends_on:
       auth:
         condition: service_healthy
