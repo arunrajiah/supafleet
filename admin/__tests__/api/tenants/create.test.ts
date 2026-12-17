@@ -69,3 +69,25 @@ describe('POST /api/tenants limits', () => {
     expect(res.status).toBe(401)
   })
 })
+
+describe('POST /api/tenants site URL', () => {
+  it('accepts an https site URL', async () => {
+    const res = await POST(makeReq({ name: 'myapp', siteUrl: 'https://app.example.org' }))
+    expect(res.status).toBe(201)
+    expect(mockCreateTenant).toHaveBeenCalledWith('myapp', 'https://app.example.org', expect.anything())
+  })
+
+  it('uses the default subdomain when no site URL is given', async () => {
+    await POST(makeReq({ name: 'myapp' }))
+    expect(mockCreateTenant).toHaveBeenCalledWith('myapp', 'http://myapp.example.com', expect.anything())
+  })
+
+  it.each(['javascript:alert(1)', 'ftp://example.org', 'not a url', 'https://a.example\nX=1', 42])(
+    'rejects %p without provisioning',
+    async (siteUrl) => {
+      const res = await POST(makeReq({ name: 'myapp', siteUrl }))
+      expect(res.status).toBe(400)
+      expect(mockCreateTenant).not.toHaveBeenCalled()
+    },
+  )
+})

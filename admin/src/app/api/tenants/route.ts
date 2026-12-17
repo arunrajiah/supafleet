@@ -30,6 +30,10 @@ export async function POST(req: NextRequest) {
     throw err
   }
 
+  if (siteUrl !== undefined && siteUrl !== null && siteUrl !== '' && !isHttpUrl(siteUrl)) {
+    return NextResponse.json({ error: 'siteUrl must be an http:// or https:// URL.' }, { status: 400 })
+  }
+
   const domain    = process.env.DOMAIN ?? 'localhost'
   const resolvedUrl = siteUrl || `http://${name}.${domain}`
 
@@ -39,5 +43,16 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Provisioning failed'
     return NextResponse.json({ error: message }, { status: 400 })
+  }
+}
+
+/** The site URL becomes GoTrue's redirect target and Storage's public URL, so only plain web URLs are accepted. */
+function isHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2048 || /\s/.test(value)) return false
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== ''
+  } catch {
+    return false
   }
 }
