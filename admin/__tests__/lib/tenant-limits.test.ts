@@ -86,3 +86,21 @@ describe('upgradeTenant', () => {
     expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ limits: { memoryMb: null, cpus: null } }))
   })
 })
+
+describe('tenant names from URLs', () => {
+  it('readTenantConfig returns null for a name that would leave the tenants directory', () => {
+    fs.writeFileSync(path.join(projectDir, 'config.json'), JSON.stringify(BASE_CONFIG))
+    expect(tenant.readTenantConfig('..')).toBeNull()
+  })
+
+  it('deleteTenant refuses such a name before touching anything', async () => {
+    await expect(tenant.deleteTenant('..', true)).rejects.toThrow(/Invalid tenant name/)
+    expect(mockStop).not.toHaveBeenCalled()
+    expect(fs.existsSync(path.join(projectDir, 'tenants'))).toBe(true)
+  })
+
+  it('setTenantLimits treats such a name as unknown', async () => {
+    await expect(tenant.setTenantLimits('..', { memoryMb: 512, cpus: null })).rejects.toThrow(/not found/)
+    expect(mockStart).not.toHaveBeenCalled()
+  })
+})

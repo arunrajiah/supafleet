@@ -7,6 +7,7 @@ import { startTenantContainers, stopTenantContainers, getTenantStatus, resolveHo
 export { restartTenantContainers, restartSingleTenantContainer }
 import { writeTenantNginxConf, removeTenantNginxConf } from './nginx'
 import { defaultLimits, NO_LIMITS, type TenantLimits } from './limits'
+import { assertValidTenantName, isValidTenantName, tenantPath } from './tenant-name'
 
 const PROJECT_DIR  = process.env.PROJECT_DIR  ?? '/project'
 const TENANTS_DIR  = path.join(PROJECT_DIR, 'tenants')
@@ -35,14 +36,20 @@ export function tenantDbName(name: string): string {
 }
 
 function tenantDir(name: string) {
-  return path.join(TENANTS_DIR, name)
+  return tenantPath(TENANTS_DIR, name)
 }
 
 function configPath(name: string) {
-  return path.join(tenantDir(name), 'config.json')
+  return tenantPath(TENANTS_DIR, name, 'config.json')
 }
 
+function storageDir(name: string) {
+  return tenantPath(STORAGE_DIR, name)
+}
+
+/** Returns null for unknown tenants, including names that are not valid tenant names. */
 export function readTenantConfig(name: string): TenantConfig | null {
+  if (!isValidTenantName(name)) return null
   try {
     return JSON.parse(fs.readFileSync(configPath(name), 'utf8')) as TenantConfig
   } catch {
@@ -73,9 +80,7 @@ export async function createTenant(
   siteUrl: string,
   limits: TenantLimits = defaultLimits(),
 ): Promise<TenantConfig> {
-  if (!/^[a-z][a-z0-9-]{2,29}$/.test(name)) {
-    throw new Error('Invalid tenant name: 3–30 chars, lowercase, letters/digits/hyphens, start with letter.')
-  }
+  assertValidTenantName(name)
   const dir = tenantDir(name)
   if (fs.existsSync(dir)) throw new Error(`Tenant '${name}' already exists.`)
 
@@ -93,7 +98,7 @@ export async function createTenant(
   await initTenantDatabase(dbName, jwtSecret, jwtExp)
 
   // 2. Storage directory
-  const storagePath = path.join(STORAGE_DIR, name)
+  const storagePath = storageDir(name)
   fs.mkdirSync(storagePath, { recursive: true })
 
   // 3. Save config
@@ -176,6 +181,7 @@ async function recreateTenantContainers(cfg: TenantConfig): Promise<void> {
 }
 
 export async function deleteTenant(name: string, dropDb: boolean): Promise<void> {
+  assertValidTenantName(name)
   const cfg = readTenantConfig(name)
 
   // Stop & remove containers
@@ -191,7 +197,7 @@ export async function deleteTenant(name: string, dropDb: boolean): Promise<void>
 
   if (dropDb && cfg) {
     await dropTenantDatabase(cfg.dbName)
-    const storagePath = path.join(STORAGE_DIR, name)
+    const storagePath = storageDir(name)
     if (fs.existsSync(storagePath)) fs.rmSync(storagePath, { recursive: true, force: true })
   }
 }

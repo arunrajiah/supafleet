@@ -23,7 +23,7 @@ export default function LimitsForm({ tenantName, memoryMb, cpus }: Props) {
     setLoading(true)
     setResult(null)
     try {
-      const res = await fetch(`/api/tenants/${tenantName}/containers`, {
+      const res = await fetch(`/api/tenants/${encodeURIComponent(tenantName)}/containers`, {
         method:  'POST',
         headers: { 'content-type': 'application/json' },
         body:    JSON.stringify({ action: 'set-limits', memoryMb: mem || null, cpus: cpu || null }),

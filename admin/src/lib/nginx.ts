@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { tenantFile } from './tenant-name'
 
 const CONF_DIR = path.join(process.env.PROJECT_DIR ?? '/project', 'nginx', 'conf.d')
 
@@ -70,11 +71,12 @@ ${SECURITY_HEADERS}
     }
 }
 `
+  const file = tenantFile(CONF_DIR, tenantName, '.conf')
   fs.mkdirSync(CONF_DIR, { recursive: true })
-  fs.writeFileSync(path.join(CONF_DIR, `${tenantName}.conf`), conf)
+  fs.writeFileSync(file, conf)
 }
 
 export function removeTenantNginxConf(tenantName: string): void {
-  const p = path.join(CONF_DIR, `${tenantName}.conf`)
+  const p = tenantFile(CONF_DIR, tenantName, '.conf')
   if (fs.existsSync(p)) fs.unlinkSync(p)
 }
