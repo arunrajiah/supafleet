@@ -38,11 +38,11 @@ jobs:
               --exclude='volumes/db/data' \
               --exclude='tenants/*' \
               --exclude='.multidb' \
-              -czf "supafleet-${TAG}.tar.gz" .
+              -czf "${RUNNER_TEMP}/supafleet-${TAG}.tar.gz" .
 
       - name: Upload archive to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload ${{ needs.release-please.outputs.tag_name }} \
-            supafleet-${{ needs.release-please.outputs.tag_name }}.tar.gz
+            "${RUNNER_TEMP}/supafleet-${{ needs.release-please.outputs.tag_name }}.tar.gz"
