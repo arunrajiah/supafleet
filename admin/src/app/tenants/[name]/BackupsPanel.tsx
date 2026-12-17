@@ -32,6 +32,10 @@ export default function BackupsPanel(props: Props) {
   const { tenantName, backups, running, lastError } = props
   const router = useRouter()
   const base   = `/api/tenants/${encodeURIComponent(tenantName)}/backups`
+  // Backup ids are checked on the server, and are encoded here as well so a
+  // listed file name can never change where a link or request points.
+  const backupUrl = (id: string, part?: 'db' | 'storage') =>
+    `${base}/${encodeURIComponent(id)}${part ? `?part=${part}` : ''}`
 
   const [enabled, setEnabled]       = useState(props.enabled)
   const [everyHours, setEveryHours] = useState(String(props.everyHours))
@@ -75,7 +79,7 @@ export default function BackupsPanel(props: Props) {
 
   function remove(id: string) {
     if (!confirm(`Delete the backup from ${new Date(backups.find(b => b.id === id)!.createdAt).toLocaleString()}?`)) return
-    call(id, `${base}/${id}`, { method: 'DELETE' }, 'Backup deleted')
+    call(id, backupUrl(id), { method: 'DELETE' }, 'Backup deleted')
   }
 
   const input = 'w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-brand'
@@ -157,13 +161,13 @@ export default function BackupsPanel(props: Props) {
                 <tr key={b.id} className="border-t border-gray-800/60 text-gray-300">
                   <td className="py-2">{new Date(b.createdAt).toLocaleString()}</td>
                   <td className="py-2">
-                    <a className="hover:text-brand" href={`${base}/${b.id}?part=db`}>{formatBytes(b.dbBytes)} ↓</a>
+                    <a className="hover:text-brand" href={backupUrl(b.id, 'db')}>{formatBytes(b.dbBytes)} ↓</a>
                   </td>
                   <td className="py-2">
                     {b.storageBytes === null ? (
                       <span className="text-gray-600">none</span>
                     ) : (
-                      <a className="hover:text-brand" href={`${base}/${b.id}?part=storage`}>{formatBytes(b.storageBytes)} ↓</a>
+                      <a className="hover:text-brand" href={backupUrl(b.id, 'storage')}>{formatBytes(b.storageBytes)} ↓</a>
                     )}
                   </td>
                   <td className="py-2 text-right">
