@@ -27,9 +27,9 @@ set -a; source "$PROJECT_DIR/.env"; set +a
 
 # ── Image versions from versions.json ────────────────────────────────────────
 _v() { python3 -c "import json,sys; d=json.load(open('$PROJECT_DIR/versions.json')); print(d.get('$1','$2'))"; }
-IMG_AUTH=$(_v gotrue "supabase/gotrue:v2.186.0")
-IMG_REST=$(_v postgrest "postgrest/postgrest:v14.8")
-IMG_STORAGE=$(_v storage "supabase/storage-api:v1.48.26")
+IMG_AUTH=$(_v gotrue "supabase/gotrue:v2.199.0")
+IMG_REST=$(_v postgrest "postgrest/postgrest:v14.18")
+IMG_STORAGE=$(_v storage "supabase/storage-api:v1.98.7")
 
 # ── Args ─────────────────────────────────────────────────────────────────────
 TENANT_NAME="${1:-}"
