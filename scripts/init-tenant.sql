@@ -47,6 +47,9 @@ BEGIN;
   GRANT ALL PRIVILEGES ON SCHEMA supabase_functions         TO supabase_functions_admin;
   GRANT ALL PRIVILEGES ON ALL TABLES    IN SCHEMA supabase_functions TO supabase_functions_admin;
   GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA supabase_functions TO supabase_functions_admin;
+  -- Matches upstream webhooks.sql: serialising NEW/OLD rows can read objects in
+  -- the extensions schema (for example PostGIS types), so the role needs USAGE.
+  GRANT USAGE ON SCHEMA extensions TO supabase_functions_admin;
 COMMIT;
 
 -- 5. Public schema grants
