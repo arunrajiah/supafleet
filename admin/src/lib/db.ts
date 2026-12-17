@@ -13,12 +13,16 @@ const baseConfig = {
 /** Tenant database names are always `tenant_` plus a sanitised tenant name. */
 const TENANT_DB_NAME_RE = /^tenant_[a-z][a-z0-9_]{2,29}$/
 
+export function isTenantDbName(dbName: string): boolean {
+  return TENANT_DB_NAME_RE.test(dbName)
+}
+
 /**
  * Quote a tenant database name for use in CREATE / DROP DATABASE, which cannot
  * take bind parameters. Anything that is not a tenant database name is refused.
  */
 export function quoteTenantDbName(dbName: string): string {
-  if (!TENANT_DB_NAME_RE.test(dbName)) {
+  if (!isTenantDbName(dbName)) {
     throw new Error(`Invalid tenant database name: ${JSON.stringify(dbName)}`)
   }
   return escapeIdentifier(dbName)

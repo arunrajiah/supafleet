@@ -21,6 +21,43 @@ The following do **not** need to be backed up — they're regenerated automatica
 
 ---
 
+## Scheduled backups from the web UI
+
+Each tenant page in the admin UI has a **Backups** section. From there you can:
+
+- Turn on a schedule, pick how often it runs (every 1 to 168 hours) and how many backups to keep (1 to 90). Older backups are deleted once a new one finishes.
+- Run a backup straight away with **Back up now**.
+- Download the database dump and the storage archive of any backup, or delete it.
+
+Each backup is a pair of files under `backups/<tenant>/` in the project directory on the host:
+
+| File | Contents |
+|---|---|
+| `<id>.dump` | `pg_dump` of the tenant database in custom format |
+| `<id>-storage.tar.gz` | The tenant's `volumes/storage/<tenant>/` folder (only when it has files) |
+
+The id is the UTC time the backup started, for example `20261217-063000Z`. The schedule is checked every 5 minutes while the admin container runs. A failed backup shows its error on the tenant page and is retried after an hour.
+
+These backups live on the same disk as the data they protect. Copy the `backups/` folder to another machine or to object storage as well, for example with `rsync` or `rclone` from a cron job.
+
+To turn the scheduler off for the whole server, set `BACKUP_SCHEDULER=off` on the admin container. `BACKUP_DIR` changes where backups are written.
+
+### Restoring a scheduled backup
+
+```bash
+# Database (drops and recreates objects inside tenant_myapp)
+docker compose exec -T db \
+  pg_restore -U postgres -d tenant_myapp --clean --if-exists \
+  < backups/myapp/20261217-063000Z.dump
+
+# Storage files
+tar -xzf backups/myapp/20261217-063000Z-storage.tar.gz -C volumes/storage/
+```
+
+Restart the tenant's containers from the admin UI afterwards.
+
+---
+
 ## Backing up databases
 
 ### Full cluster backup (all tenants at once)
