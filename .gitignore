@@ -8,6 +8,7 @@ volumes/storage/*/
 tenants/*/
 !tenants/.gitkeep
 .multidb/
+/backups/
 
 # Generated nginx tenant configs
 nginx/conf.d/*.conf

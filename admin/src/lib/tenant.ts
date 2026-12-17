@@ -7,6 +7,7 @@ import { startTenantContainers, stopTenantContainers, getTenantStatus, resolveHo
 export { restartTenantContainers, restartSingleTenantContainer }
 import { writeTenantNginxConf, removeTenantNginxConf } from './nginx'
 import { defaultLimits, NO_LIMITS, type TenantLimits } from './limits'
+import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup'
 import { assertValidTenantName, isValidTenantName, tenantPath } from './tenant-name'
 
 const PROJECT_DIR  = process.env.PROJECT_DIR  ?? '/project'
@@ -25,6 +26,8 @@ export interface TenantConfig {
   createdAt:       string
   /** Absent on tenants created before limits existed, which means no limits. */
   limits?:         TenantLimits
+  /** Absent until backup settings are saved, which means scheduled backups are off. */
+  backups?:        BackupSettings
 }
 
 export interface TenantSummary extends TenantConfig {
@@ -160,6 +163,21 @@ export async function setTenantLimits(name: string, limits: TenantLimits): Promi
 /** Effective limits for a tenant (tenants created before limits existed have none). */
 export function tenantLimits(cfg: TenantConfig): TenantLimits {
   return cfg.limits ?? NO_LIMITS
+}
+
+/** Save a tenant's backup schedule. The scheduler picks it up on its next check. */
+export function setTenantBackupSettings(name: string, settings: BackupSettings): TenantConfig {
+  const cfg = readTenantConfig(name)
+  if (!cfg) throw new Error(`Tenant '${name}' not found.`)
+
+  const updated: TenantConfig = { ...cfg, backups: settings }
+  fs.writeFileSync(configPath(name), JSON.stringify(updated, null, 2))
+  return updated
+}
+
+/** Effective backup settings for a tenant (off until saved). */
+export function tenantBackupSettings(cfg: TenantConfig): BackupSettings {
+  return cfg.backups ?? DEFAULT_BACKUP_SETTINGS
 }
 
 async function recreateTenantContainers(cfg: TenantConfig): Promise<void> {

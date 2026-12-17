@@ -100,6 +100,7 @@ After `docker compose up`, open `http://your-server-ip` in a browser.
 | **Tenant detail** | Copy API keys, endpoints, quick-start snippet; delete |
 | **Container actions** | Restart individual services or upgrade containers to latest images — no SSH needed |
 | **Resource limits** | Set a memory budget and CPU cap per tenant, so one project can't starve the rest |
+| **Backups** | Schedule database and storage backups per tenant, keep the last N, download or delete them |
 
 ---
 
