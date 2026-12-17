@@ -19,9 +19,9 @@ function loadVersions(): Record<string, string> {
 export function resolveImages() {
   const v = loadVersions()
   return {
-    auth:    v.gotrue    ?? 'supabase/gotrue:v2.186.0',
-    rest:    v.postgrest ?? 'postgrest/postgrest:v14.8',
-    storage: v.storage   ?? 'supabase/storage-api:v1.48.26',
+    auth:    v.gotrue    ?? 'supabase/gotrue:v2.199.0',
+    rest:    v.postgrest ?? 'postgrest/postgrest:v14.18',
+    storage: v.storage   ?? 'supabase/storage-api:v1.98.7',
   }
 }
 

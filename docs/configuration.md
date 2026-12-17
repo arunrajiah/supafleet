@@ -70,9 +70,9 @@ All Docker image tags are centralised in `versions.json` at the project root:
 ```json
 {
   "postgres":   "supabase/postgres:15.8.1.085",
-  "gotrue":     "supabase/gotrue:v2.186.0",
-  "postgrest":  "postgrest/postgrest:v14.8",
-  "storage":    "supabase/storage-api:v1.48.26",
+  "gotrue":     "supabase/gotrue:v2.199.0",
+  "postgrest":  "postgrest/postgrest:v14.18",
+  "storage":    "supabase/storage-api:v1.98.7",
   "imgproxy":   "darthsim/imgproxy:v3.30.1",
   "nginx":      "nginx:alpine"
 }
