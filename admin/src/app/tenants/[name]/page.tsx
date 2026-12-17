@@ -1,13 +1,15 @@
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { isAuthenticated } from '@/lib/auth'
-import { readTenantConfig } from '@/lib/tenant'
+import { readTenantConfig, tenantLimits } from '@/lib/tenant'
+import { describeLimits } from '@/lib/limits'
 import { getTenantStatus } from '@/lib/docker'
 import Shell from '@/components/Shell'
 import StatusDot from '@/components/StatusDot'
 import CopyButton from '@/components/CopyButton'
 import DeleteTenantButton from './DeleteTenantButton'
 import ContainerActions from './ContainerActions'
+import LimitsForm from './LimitsForm'
 
 type Props = { params: Promise<{ name: string }> }
 
@@ -31,6 +33,7 @@ export default async function TenantPage({ params }: Props) {
   if (!cfg) notFound()
 
   const containers = await getTenantStatus(name)
+  const limits     = tenantLimits(cfg)
 
   return (
     <Shell>
@@ -70,6 +73,9 @@ export default async function TenantPage({ params }: Props) {
                 {c.health && (
                   <p className="text-xs text-gray-600 mt-1">{c.health}</p>
                 )}
+                {c.memoryLimitMb && (
+                  <p className="text-xs text-gray-600 mt-1">{c.memoryLimitMb} MB max</p>
+                )}
                 {c.image && (
                   <p className="text-xs text-gray-700 mt-1 font-mono truncate" title={c.image}>
                     {c.image.split(':')[1] ?? c.image}
@@ -86,6 +92,15 @@ export default async function TenantPage({ params }: Props) {
               hasUnhealthy={containers.some(c => c.status !== 'running')}
             />
           </div>
+        </section>
+
+        {/* Resource limits */}
+        <section className="bg-gray-900 border border-gray-800 rounded-xl p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-gray-300">Resource limits</h2>
+            <p className="text-xs text-gray-500">{describeLimits(limits)}</p>
+          </div>
+          <LimitsForm tenantName={cfg.name} memoryMb={limits.memoryMb} cpus={limits.cpus} />
         </section>
 
         {/* API endpoints */}

@@ -6,6 +6,8 @@ import { startTenantContainers, stopTenantContainers, getTenantStatus, resolveHo
 
 export { restartTenantContainers, restartSingleTenantContainer }
 import { writeTenantNginxConf, removeTenantNginxConf } from './nginx'
+import { defaultLimits, NO_LIMITS, type TenantLimits } from './limits'
+import { assertValidTenantName, isValidTenantName, tenantPath } from './tenant-name'
 
 const PROJECT_DIR  = process.env.PROJECT_DIR  ?? '/project'
 const TENANTS_DIR  = path.join(PROJECT_DIR, 'tenants')
@@ -21,6 +23,8 @@ export interface TenantConfig {
   s3Key:           string
   s3Secret:        string
   createdAt:       string
+  /** Absent on tenants created before limits existed, which means no limits. */
+  limits?:         TenantLimits
 }
 
 export interface TenantSummary extends TenantConfig {
@@ -32,14 +36,20 @@ export function tenantDbName(name: string): string {
 }
 
 function tenantDir(name: string) {
-  return path.join(TENANTS_DIR, name)
+  return tenantPath(TENANTS_DIR, name)
 }
 
 function configPath(name: string) {
-  return path.join(tenantDir(name), 'config.json')
+  return tenantPath(TENANTS_DIR, name, 'config.json')
 }
 
+function storageDir(name: string) {
+  return tenantPath(STORAGE_DIR, name)
+}
+
+/** Returns null for unknown tenants, including names that are not valid tenant names. */
 export function readTenantConfig(name: string): TenantConfig | null {
+  if (!isValidTenantName(name)) return null
   try {
     return JSON.parse(fs.readFileSync(configPath(name), 'utf8')) as TenantConfig
   } catch {
@@ -65,10 +75,12 @@ export async function listTenants(): Promise<TenantSummary[]> {
   )
 }
 
-export async function createTenant(name: string, siteUrl: string): Promise<TenantConfig> {
-  if (!/^[a-z][a-z0-9-]{2,29}$/.test(name)) {
-    throw new Error('Invalid tenant name: 3–30 chars, lowercase, letters/digits/hyphens, start with letter.')
-  }
+export async function createTenant(
+  name: string,
+  siteUrl: string,
+  limits: TenantLimits = defaultLimits(),
+): Promise<TenantConfig> {
+  assertValidTenantName(name)
   const dir = tenantDir(name)
   if (fs.existsSync(dir)) throw new Error(`Tenant '${name}' already exists.`)
 
@@ -86,14 +98,14 @@ export async function createTenant(name: string, siteUrl: string): Promise<Tenan
   await initTenantDatabase(dbName, jwtSecret, jwtExp)
 
   // 2. Storage directory
-  const storagePath = path.join(STORAGE_DIR, name)
+  const storagePath = storageDir(name)
   fs.mkdirSync(storagePath, { recursive: true })
 
   // 3. Save config
   fs.mkdirSync(dir, { recursive: true })
   const config: TenantConfig = {
     name, dbName, siteUrl, jwtSecret, anonKey, serviceRoleKey,
-    s3Key, s3Secret, createdAt: new Date().toISOString(),
+    s3Key, s3Secret, createdAt: new Date().toISOString(), limits,
   }
   fs.writeFileSync(configPath(name), JSON.stringify(config, null, 2))
 
@@ -101,7 +113,7 @@ export async function createTenant(name: string, siteUrl: string): Promise<Tenan
   const hostStoragePath = await resolveHostPath(`/project/volumes/storage/${name}`)
   await startTenantContainers({
     tenantName: name, dbName, jwtSecret, anonKey, serviceRoleKey,
-    s3Key, s3Secret, siteUrl, hostStoragePath,
+    s3Key, s3Secret, siteUrl, hostStoragePath, limits,
   })
 
   // 5. Nginx
@@ -124,9 +136,36 @@ export async function upgradeTenant(name: string): Promise<void> {
   if (!cfg) throw new Error(`Tenant '${name}' not found.`)
 
   await pullLatestImages()
-  await stopTenantContainers(name)
+  await recreateTenantContainers(cfg)
+}
 
-  const hostStoragePath = await resolveHostPath(`/project/volumes/storage/${name}`)
+/**
+ * Change a tenant's memory and CPU limits.
+ *
+ * The new limits are saved to the tenant's config.json and the service
+ * containers are recreated with them (images already on disk are reused, so
+ * this takes a few seconds). The database and storage files are untouched.
+ */
+export async function setTenantLimits(name: string, limits: TenantLimits): Promise<TenantConfig> {
+  const cfg = readTenantConfig(name)
+  if (!cfg) throw new Error(`Tenant '${name}' not found.`)
+
+  const updated: TenantConfig = { ...cfg, limits }
+  fs.writeFileSync(configPath(name), JSON.stringify(updated, null, 2))
+
+  await recreateTenantContainers(updated)
+  return updated
+}
+
+/** Effective limits for a tenant (tenants created before limits existed have none). */
+export function tenantLimits(cfg: TenantConfig): TenantLimits {
+  return cfg.limits ?? NO_LIMITS
+}
+
+async function recreateTenantContainers(cfg: TenantConfig): Promise<void> {
+  await stopTenantContainers(cfg.name)
+
+  const hostStoragePath = await resolveHostPath(`/project/volumes/storage/${cfg.name}`)
   await startTenantContainers({
     tenantName:     cfg.name,
     dbName:         cfg.dbName,
@@ -137,10 +176,12 @@ export async function upgradeTenant(name: string): Promise<void> {
     s3Secret:       cfg.s3Secret,
     siteUrl:        cfg.siteUrl,
     hostStoragePath,
+    limits:         tenantLimits(cfg),
   })
 }
 
 export async function deleteTenant(name: string, dropDb: boolean): Promise<void> {
+  assertValidTenantName(name)
   const cfg = readTenantConfig(name)
 
   // Stop & remove containers
@@ -156,7 +197,7 @@ export async function deleteTenant(name: string, dropDb: boolean): Promise<void>
 
   if (dropDb && cfg) {
     await dropTenantDatabase(cfg.dbName)
-    const storagePath = path.join(STORAGE_DIR, name)
+    const storagePath = storageDir(name)
     if (fs.existsSync(storagePath)) fs.rmSync(storagePath, { recursive: true, force: true })
   }
 }

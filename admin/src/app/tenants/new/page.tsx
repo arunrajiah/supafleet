@@ -19,6 +19,8 @@ export default function NewTenantPage() {
 
   const [name, setName]       = useState('')
   const [siteUrl, setSiteUrl] = useState('')
+  const [memoryMb, setMemoryMb] = useState('')
+  const [cpus, setCpus]         = useState('')
   const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
   const [created, setCreated] = useState<CreatedTenant | null>(null)
@@ -31,7 +33,13 @@ export default function NewTenantPage() {
     const res = await fetch('/api/tenants', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ name, siteUrl: siteUrl || undefined }),
+      body:    JSON.stringify({
+        name,
+        siteUrl:  siteUrl  || undefined,
+        // Blank = use the server default (TENANT_MEMORY_LIMIT_MB / TENANT_CPU_LIMIT)
+        memoryMb: memoryMb || undefined,
+        cpus:     cpus     || undefined,
+      }),
     })
 
     setLoading(false)
@@ -148,6 +156,42 @@ export default function NewTenantPage() {
               placeholder="https://myapp.example.com"
               className="w-full bg-gray-950 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-brand"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm text-gray-300 mb-1.5">
+              Resource limits <span className="text-gray-500 text-xs">(optional, blank uses the server default)</span>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <input
+                  type="number"
+                  min={256}
+                  max={65536}
+                  step={1}
+                  value={memoryMb}
+                  onChange={(e) => setMemoryMb(e.target.value)}
+                  placeholder="Memory, MB (e.g. 512)"
+                  className="w-full bg-gray-950 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <input
+                  type="number"
+                  min={0.1}
+                  max={64}
+                  step={0.1}
+                  value={cpus}
+                  onChange={(e) => setCpus(e.target.value)}
+                  placeholder="CPUs per service (e.g. 0.5)"
+                  className="w-full bg-gray-950 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-brand"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-gray-600 mt-1.5">
+              Memory is a budget for the whole project, shared by Auth, REST and Storage.
+              Stops one busy project from slowing down the others. You can change it later.
+            </p>
           </div>
 
           {error && (

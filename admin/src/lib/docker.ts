@@ -1,6 +1,7 @@
 import Docker from 'dockerode'
 import fs from 'fs'
 import path from 'path'
+import { serviceHostConfig, type TenantLimits } from './limits'
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' })
 
@@ -36,6 +37,7 @@ export interface TenantContainerConfig {
   s3Secret:        string
   siteUrl:         string
   hostStoragePath: string // absolute path on HOST (not inside admin container)
+  limits?:         TenantLimits
 }
 
 const pgPass   = () => process.env.POSTGRES_PASSWORD ?? ''
@@ -74,7 +76,7 @@ async function startContainer(opts: Docker.ContainerCreateOptions): Promise<Dock
 }
 
 export async function startTenantContainers(cfg: TenantContainerConfig): Promise<void> {
-  const { tenantName: n, dbName, jwtSecret, anonKey, serviceRoleKey, s3Key, s3Secret, siteUrl, hostStoragePath } = cfg
+  const { tenantName: n, dbName, jwtSecret, anonKey, serviceRoleKey, s3Key, s3Secret, siteUrl, hostStoragePath, limits } = cfg
   const s = smtp()
   const imgs = resolveImages()
 
@@ -119,6 +121,7 @@ export async function startTenantContainers(cfg: TenantContainerConfig): Promise
     ],
     HostConfig: {
       RestartPolicy: { Name: 'unless-stopped' },
+      ...serviceHostConfig(limits, 'auth'),
     },
     NetworkingConfig: { EndpointsConfig: { [NETWORK]: {} } },
   })
@@ -139,6 +142,7 @@ export async function startTenantContainers(cfg: TenantContainerConfig): Promise
     ],
     HostConfig: {
       RestartPolicy: { Name: 'unless-stopped' },
+      ...serviceHostConfig(limits, 'rest'),
     },
     NetworkingConfig: { EndpointsConfig: { [NETWORK]: {} } },
   })
@@ -169,6 +173,7 @@ export async function startTenantContainers(cfg: TenantContainerConfig): Promise
     HostConfig: {
       RestartPolicy: { Name: 'unless-stopped' },
       Binds: [`${hostStoragePath}:/var/lib/storage:z`],
+      ...serviceHostConfig(limits, 'storage'),
     },
     NetworkingConfig: { EndpointsConfig: { [NETWORK]: {} } },
   })
@@ -227,6 +232,8 @@ export interface ContainerStatus {
   status: 'running' | 'stopped' | 'error' | 'missing'
   health?: string
   image?: string
+  /** Memory limit Docker is enforcing on this container, in MB (absent = none). */
+  memoryLimitMb?: number
 }
 
 export async function getTenantStatus(tenantName: string): Promise<ContainerStatus[]> {
@@ -240,6 +247,7 @@ export async function getTenantStatus(tenantName: string): Promise<ContainerStat
         status: info.State.Running ? 'running' : 'stopped',
         health: info.State.Health?.Status,
         image:  info.Config.Image,
+        ...(info.HostConfig?.Memory ? { memoryLimitMb: Math.round(info.HostConfig.Memory / 1024 / 1024) } : {}),
       })
     } catch {
       results.push({ name: prefix, status: 'missing' })

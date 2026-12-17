@@ -111,3 +111,17 @@ describe('removeTenantNginxConf', () => {
     expect(mockFs.unlinkSync).not.toHaveBeenCalled()
   })
 })
+
+// ── invalid names ────────────────────────────────────────────────────────────
+
+describe('tenant names that would leave conf.d', () => {
+  it('writeTenantNginxConf refuses them and writes nothing', () => {
+    expect(() => writeTenantNginxConf('../nginx', 'example.com')).toThrow(/Invalid tenant name/)
+    expect(mockFs.writeFileSync).not.toHaveBeenCalled()
+  })
+
+  it('removeTenantNginxConf refuses them and deletes nothing', () => {
+    expect(() => removeTenantNginxConf('../../etc/x')).toThrow(/Invalid tenant name/)
+    expect(mockFs.unlinkSync).not.toHaveBeenCalled()
+  })
+})
